@@ -153,7 +153,7 @@ def validate_status_change(current_status, new_status):
 def get_enrollments(course: str = None, status: str = None, search: str = None):
 
     enrollments = []
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     
     
     # Apply filters
@@ -174,7 +174,7 @@ def get_enrollments(course: str = None, status: str = None, search: str = None):
    Return 404 if not found."""
 @app.get("/enrollments/{enrollment_id}")
 def get_enrollment_by_id(enrollment_id: str):
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     for enrollment in enrollments:
         if enrollment["enrollment_id"] == enrollment_id:
             return {"enrollment": enrollment}
@@ -198,7 +198,7 @@ def create_enrollment(enrollment: dict):
         raise HTTPException(status_code=400, detail="Invalid student name.")
     
     # Validate email_id and uniqueness
-    is_valid_email, email_message = validate_emailId_and_unique(enrollment.get("email"), "data/enrollments.csv")
+    is_valid_email, email_message = validate_emailId_and_unique(enrollment.get("email"), "enrollments.csv")
     if not is_valid_email:
         raise HTTPException(status_code=400, detail=email_message)
     
@@ -212,7 +212,7 @@ def create_enrollment(enrollment: dict):
         raise HTTPException(status_code=400, detail=fee_message)
     
     # Generate unique enrollment_id incremented from the last enrollment_id in the CSV file. If no records exist, start with "1".
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     if enrollments:
         last_id = max(int(e["enrollment_id"]) for e in enrollments)
         enrollment_id = f"{last_id + 1}"
@@ -238,12 +238,12 @@ def create_enrollment(enrollment: dict):
     }
     
     # Read existing enrollments and append the new one
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     enrollments.append(new_enrollment)
     
     # Write back to CSV
     fieldnames = new_enrollment.keys()
-    with open("data/enrollments.csv", mode='w', newline='', encoding='utf-8') as csvfile:
+    with open("enrollments.csv", mode='w', newline='', encoding='utf-8') as csvfile:
         import csv
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
         writer.writeheader()
@@ -258,7 +258,7 @@ def create_enrollment(enrollment: dict):
    Return 204 No Content, or 404 if not found.'''
 @app.delete("/enrollments/{enrollment_id}", status_code=204)
 def delete_enrollment_by_id(enrollment_id: str):
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     # Filter out the enrollment with the specified ID
     updated_enrollments = [e for e in enrollments if e["enrollment_id"] != enrollment_id]
     
@@ -267,7 +267,7 @@ def delete_enrollment_by_id(enrollment_id: str):
     
     # Write the updated data back to the CSV file
     fieldnames = updated_enrollments[0].keys() if updated_enrollments else enrollments[0].keys()
-    with open("data/enrollments.csv", mode='w', newline='', encoding='utf-8') as csvfile:
+    with open("enrollments.csv", mode='w', newline='', encoding='utf-8') as csvfile:
         import csv
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
         writer.writeheader()
@@ -291,7 +291,7 @@ def update_enrollment(enrollment_id: str, updated_data: dict):
     if not all(key in updated_data for key in ["student_name", "email", "course", "fee_paid", "status"]):
         raise HTTPException(status_code=400, detail="Missing required fields. Required fields: student_name, email, course, fee_paid, status.")
 
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     enrollment_to_update = next((e for e in enrollments if e["enrollment_id"] == enrollment_id), None)
     
     if not enrollment_to_update:
@@ -302,7 +302,7 @@ def update_enrollment(enrollment_id: str, updated_data: dict):
         raise HTTPException(status_code=400, detail="Invalid student name.")
     
     # Validate email_id and uniqueness (excluding the current enrollment)
-    is_valid_email, email_message = validate_emailId_and_unique(updated_data.get("email"), "data/enrollments.csv")
+    is_valid_email, email_message = validate_emailId_and_unique(updated_data.get("email"), "enrollments.csv")
     if not is_valid_email and updated_data.get("email") != enrollment_to_update["email"]:
         raise HTTPException(status_code=400, detail=email_message)
     
@@ -337,7 +337,7 @@ def update_enrollment(enrollment_id: str, updated_data: dict):
     
     # Write back to CSV
     fieldnames = enrollment_to_update.keys()
-    with open("data/enrollments.csv", mode='w', newline='', encoding='utf-8') as csvfile:
+    with open("enrollments.csv", mode='w', newline='', encoding='utf-8') as csvfile:
         import csv
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
         writer.writeheader()
@@ -354,7 +354,7 @@ def update_enrollment(enrollment_id: str, updated_data: dict):
    Return 200 OK, or 404 if not found.'''
 @app.patch("/enrollments/{enrollment_id}")
 def patch_enrollment(enrollment_id: str, updated_data: dict):
-    enrollments = read_csv_file("data/enrollments.csv")
+    enrollments = read_csv_file("enrollments.csv")
     enrollment_to_update = next((e for e in enrollments if e["enrollment_id"] == enrollment_id), None)
     
     if not enrollment_to_update:
@@ -367,7 +367,7 @@ def patch_enrollment(enrollment_id: str, updated_data: dict):
         enrollment_to_update["student_name"] = updated_data.get("student_name")
     
     if "email" in updated_data:
-        is_valid_email, email_message = validate_emailId_and_unique(updated_data.get("email"), "data/enrollments.csv")
+        is_valid_email, email_message = validate_emailId_and_unique(updated_data.get("email"), "enrollments.csv")
         if not is_valid_email and updated_data.get("email") != enrollment_to_update["email"]:
             raise HTTPException(status_code=400, detail=email_message)
         enrollment_to_update["email"] = updated_data.get("email")
@@ -405,7 +405,7 @@ def patch_enrollment(enrollment_id: str, updated_data: dict):
     
     # Write back to CSV
     fieldnames = enrollment_to_update.keys()
-    with open("data/enrollments.csv", "w", newline="") as f:
+    with open("enrollments.csv", "w", newline="") as f:
         import csv
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
