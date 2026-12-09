@@ -97,6 +97,7 @@ def validate_fee_paid(fee_paid, course_name):
 
 #Allowed status values: Active, Completed, Cancelled
 #An enrollment can be marked Completed only when fee_paid equals the full course fee.
+
 def validate_status(status, fee_paid, course_name):
     """
     Validates the enrollment status to ensure it is one of the allowed values and checks if it can be marked as Completed based on the fee paid.
@@ -120,9 +121,9 @@ def validate_status(status, fee_paid, course_name):
         if total_fee is None:
             return False, "Invalid course name."
         
-        if fee_paid < total_fee:
+        if int(fee_paid) < total_fee:
             return False, f"Enrollment can only be marked as Completed when fee_paid equals the full course fee of {total_fee}."
-        elif fee_paid > total_fee:
+        elif int(fee_paid) > total_fee:
             return False, f"Fee paid cannot exceed the total fee of {total_fee} for the selected course."
     return True, "Status is valid."
 
@@ -193,6 +194,9 @@ def get_enrollment_by_id(enrollment_id: str):
    '''
 @app.post("/enrollments", status_code=201)
 def create_enrollment(enrollment: dict):
+
+    if not all(key in enrollment for key in ["student_name", "email", "course", "fee_paid"]):
+        raise HTTPException(status_code=400, detail="Missing required fields. Required fields: student_name, email, course, fee_paid.")
     # Validate student_name
     if not validate_studentName(enrollment.get("student_name")):
         raise HTTPException(status_code=400, detail="Invalid student name.")
@@ -200,7 +204,7 @@ def create_enrollment(enrollment: dict):
     # Validate email_id and uniqueness
     is_valid_email, email_message = validate_emailId_and_unique(enrollment.get("email"), "enrollments.csv")
     if not is_valid_email:
-        raise HTTPException(status_code=400, detail=email_message)
+        raise HTTPException(status_code=409, detail=email_message)
     
     # Validate course
     if not validate_course(enrollment.get("course")):

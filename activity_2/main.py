@@ -356,7 +356,7 @@ def patch_product(product_id: str, updated_fields: dict):
 '''DELETE /products/{product_id}
    Remove a product from the CSV only when quantity = 0.
    Return 204 No Content on success; 409 if stock remains; 404 if not found.'''
-@app.delete("/products/{product_id}")
+@app.delete("/products/{product_id}",status_code=204)
 def delete_product(product_id: str):
     inventory = read_csv_file("inventory.csv")
     product_to_delete = None
@@ -385,7 +385,7 @@ def delete_product(product_id: str):
         for item in inventory:
             writer.writerow(item)
 
-    return {"message": "Product deleted successfully"}
+    return {"message": "No Content"}
 
 
 
