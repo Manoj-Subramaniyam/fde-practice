@@ -1,19 +1,41 @@
-from fastapi import FastAPI,HTTPException
+import csv
+import os
+import tempfile
+from fastapi import FastAPI,HTTPException,Response
 app = FastAPI()
 
+CSV_FILE = "inventory.csv"
+FIELDNAMES = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
 
-def read_csv_file(file_path):
+
+def write_csv_file(rows):
+    """
+    Writes rows to a temporary CSV and then replaces the real file,
+    so a failed write never leaves a half-written inventory.csv.
+    The header is always written, even when there are no rows.
+    """
+    folder = os.path.dirname(os.path.abspath(CSV_FILE))
+    fd, temp_path = tempfile.mkstemp(suffix=".csv", dir=folder)
+    with os.fdopen(fd, mode='w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=FIELDNAMES)
+        writer.writeheader()
+        writer.writerows(rows)
+    os.replace(temp_path, CSV_FILE)
+
+
+def read_csv_file(file_path=CSV_FILE):
     """
     Reads a CSV file and returns its contents as a list of dictionaries.
     
     Args:
         file_path (str): The path to the CSV file."""
-    import csv
     with open(file_path, mode='r', newline='', encoding='utf-8') as csvfile:
         reader = csv.DictReader(csvfile)
-        data = [row for row in reader]  
-        
+        data = [row for row in reader]
+
     return data
+
+
 #product_name cannot be empty
 def validate_product_name(product_name):
     """
@@ -22,7 +44,7 @@ def validate_product_name(product_name):
     Args:
         product_name (str): The product name to validate.
         """
-    if not product_name or not product_name.strip():
+    if not isinstance(product_name, str) or not product_name.strip():
         return False, "Product name cannot be empty."
     return True, "Product name is valid."
 
@@ -34,7 +56,7 @@ def validate_category(category):
     Args:
         category (str): The category to validate.
         """
-    if not category or not category.strip():
+    if not isinstance(category, str) or not category.strip():
         return False, "Category cannot be empty."
     return True, "Category is valid."
 
@@ -60,10 +82,10 @@ def validate_unit_price(unit_price):
     Args:
         unit_price (float): The unit price to validate.
         """
+    if isinstance(unit_price, bool) or not isinstance(unit_price, (int, float)):
+        return False, "Unit price must be a number."
     if unit_price <= 0:
         return False, "Unit price must be greater than 0."
-    if not isinstance(unit_price, (int, float)):
-        return False, "Unit price must be a number."
     if round(unit_price, 2) != unit_price:
         return False, "Unit price can have up to two decimal places."
     return True, "Unit price is valid."
@@ -76,7 +98,7 @@ def validate_quantity(quantity):
     Args:
         quantity (int): The quantity to validate.
         """
-    if not isinstance(quantity, int) or quantity < 0:
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
         return False, "Quantity must be a non-negative integer."
     return True, "Quantity is valid."
 
@@ -88,7 +110,7 @@ def validate_reorder_level(reorder_level):
     Args:
         reorder_level (int): The reorder level to validate.
         """
-    if not isinstance(reorder_level, int) or reorder_level < 0:
+    if isinstance(reorder_level, bool) or not isinstance(reorder_level, int) or reorder_level < 0:
         return False, "Reorder level must be a non-negative integer."
     return True, "Reorder level is valid."
 
@@ -147,41 +169,41 @@ def get_product(product_id: str):
    {"product_name":"Webcam","category":"Accessories","unit_price":2200,"quantity":10,"reorder_level":3}
    Return 201 Created. Return 409 for duplicate product_name.
 '''
-@app.post("/products")
+@app.post("/products", status_code=201)
 def add_product(product: dict):
     inventory = read_csv_file("inventory.csv")
 
     # Validate product_name
     is_valid, message = validate_product_name(product.get('product_name'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate category
     is_valid, message = validate_category(product.get('category'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
-
-    # Validate unique product_name
-    is_valid, message = validate_unique_product_name(product.get('product_name'), inventory)
-    if not is_valid:
-        raise HTTPException(status_code=409, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate unit_price
     is_valid, message = validate_unit_price(product.get('unit_price'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate quantity
     is_valid, message = validate_quantity(product.get('quantity'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate reorder_level
     is_valid, message = validate_reorder_level(product.get('reorder_level'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
-   # Generate unique enrollment_id incremented from the last enrollment_id in the CSV file. If no records exist, start with "1".
+    # Validate unique product_name (checked after the field checks: 422 first, then 409)
+    is_valid, message = validate_unique_product_name(product.get('product_name'), inventory)
+    if not is_valid:
+        raise HTTPException(status_code=409, detail=message)
+
+     # Generate unique product_id incremented from the last product_id in the CSV file
     if inventory:
         last_product_id = max(int(item['product_id']) for item in inventory)
         product_id = str(last_product_id + 1)
@@ -190,8 +212,8 @@ def add_product(product: dict):
 
     new_product = {
         "product_id": product_id,
-        "product_name": product['product_name'],
-        "category": product['category'],
+        "product_name": product['product_name'].strip(),
+        "category": product['category'].strip(),
         "unit_price": product['unit_price'],
         "quantity": product['quantity'],
         "reorder_level": product['reorder_level']
@@ -200,16 +222,9 @@ def add_product(product: dict):
     # Append the new product to the inventory and write to CSV
     inventory.append(new_product)
     
-    import csv
-    with open("inventory.csv", mode='w', newline='', encoding='utf-8') as csvfile:
-        fieldnames = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        
-        writer.writeheader()
-        for item in inventory:
-            writer.writerow(item)
+    write_csv_file(inventory)
 
-    return {"message": "Product added successfully", "product_id": product_id}
+    return new_product
 
 
 '''PUT /products/{product_id}
@@ -220,7 +235,7 @@ def add_product(product: dict):
 @app.put("/products/{product_id}")
 def update_product(product_id: str, updated_product: dict):
     if not all(field in updated_product for field in ["product_name", "category", "unit_price", "quantity", "reorder_level"]):
-        raise HTTPException(status_code=404, detail="All fields are mandatory: product_name, category, unit_price, quantity, reorder_level")
+        raise HTTPException(status_code=422, detail="All fields are mandatory: product_name, category, unit_price, quantity, reorder_level")
     
     inventory = read_csv_file("inventory.csv")
     product_to_update = None
@@ -236,12 +251,12 @@ def update_product(product_id: str, updated_product: dict):
     # Validate product_name
     is_valid, message = validate_product_name(updated_product.get('product_name'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate category
     is_valid, message = validate_category(updated_product.get('category'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate unique product_name (excluding the current product)
     is_valid, message = validate_unique_product_name(updated_product.get('product_name'), [p for p in inventory if p['product_id'] != product_id])
@@ -251,38 +266,31 @@ def update_product(product_id: str, updated_product: dict):
     # Validate unit_price
     is_valid, message = validate_unit_price(updated_product.get('unit_price'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate quantity
     is_valid, message = validate_quantity(updated_product.get('quantity'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Validate reorder_level
     is_valid, message = validate_reorder_level(updated_product.get('reorder_level'))
     if not is_valid:
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(status_code=422, detail=message)
 
     # Update the product fields
     product_to_update.update({
-        "product_name": updated_product['product_name'],
-        "category": updated_product['category'],
+        "product_name": updated_product['product_name'].strip(),
+        "category": updated_product['category'].strip(),
         "unit_price": updated_product['unit_price'],
         "quantity": updated_product['quantity'],
         "reorder_level": updated_product['reorder_level']
     })
 
     # Write the updated inventory back to CSV
-    import csv
-    with open("inventory.csv", mode='w', newline='', encoding='utf-8') as csvfile:
-        fieldnames = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        
-        writer.writeheader()
-        for item in inventory:
-            writer.writerow(item)
+    write_csv_file(inventory)
 
-    return {"message": "Product updated successfully", "product_id": product_id}
+    return product_to_update
 
 
 
@@ -309,7 +317,7 @@ def patch_product(product_id: str, updated_fields: dict):
         if field == "product_name":
             is_valid, message = validate_product_name(value)
             if not is_valid:
-                raise HTTPException(status_code=400, detail=message)
+                raise HTTPException(status_code=422, detail=message)
             is_valid, message = validate_unique_product_name(value, [p for p in inventory if p['product_id'] != product_id])
             if not is_valid:
                 raise HTTPException(status_code=409, detail=message)
@@ -318,38 +326,31 @@ def patch_product(product_id: str, updated_fields: dict):
         elif field == "category":
             is_valid, message = validate_category(value)
             if not is_valid:
-                raise HTTPException(status_code=400, detail=message)
+                raise HTTPException(status_code=422, detail=message)
             product_to_update[field] = value
 
         elif field == "unit_price":
             is_valid, message = validate_unit_price(value)
             if not is_valid:
-                raise HTTPException(status_code=400, detail=message)
+                raise HTTPException(status_code=422, detail=message)
             product_to_update[field] = value
 
         elif field == "quantity":
             is_valid, message = validate_quantity(value)
             if not is_valid:
-                raise HTTPException(status_code=400, detail=message)
+                raise HTTPException(status_code=422, detail=message)
             product_to_update[field] = value
 
         elif field == "reorder_level":
             is_valid, message = validate_reorder_level(value)
             if not is_valid:
-                raise HTTPException(status_code=400, detail=message)
+                raise HTTPException(status_code=422, detail=message)
             product_to_update[field] = value
 
     # Write the updated inventory back to CSV
-    import csv
-    with open("inventory.csv", mode='w', newline='', encoding='utf-8') as csvfile:
-        fieldnames = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+    write_csv_file(inventory)
 
-        writer.writeheader()
-        for item in inventory:
-            writer.writerow(item)
-
-    return {"message": "Product updated successfully", "product_id": product_id}
+    return product_to_update
 
 
 
@@ -376,16 +377,9 @@ def delete_product(product_id: str):
     inventory.remove(product_to_delete)
 
     # Write the updated inventory back to CSV
-    import csv
-    with open("inventory.csv", mode='w', newline='', encoding='utf-8') as csvfile:
-        fieldnames = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+    write_csv_file(inventory)
 
-        writer.writeheader()
-        for item in inventory:
-            writer.writerow(item)
-
-    return {"message": "No Content"}
+    return Response(status_code=204)
 
 
 
@@ -397,11 +391,11 @@ def delete_product(product_id: str):
 @app.post("/products/{product_id}/sell")
 def sell_product(product_id: str, sale: dict):
     if 'quantity' not in sale:
-        raise HTTPException(status_code=400, detail="Quantity is required for selling a product")
+        raise HTTPException(status_code=422, detail="Quantity is required for selling a product")
 
     sale_quantity = sale['quantity']
-    if not isinstance(sale_quantity, int) or sale_quantity <= 0:
-        raise HTTPException(status_code=400, detail="Quantity must be a positive integer")
+    if isinstance(sale_quantity, bool) or not isinstance(sale_quantity, int) or sale_quantity <= 0:
+        raise HTTPException(status_code=422, detail="Quantity must be a positive integer")
 
     inventory = read_csv_file("inventory.csv")
     product_to_sell = None
@@ -420,19 +414,12 @@ def sell_product(product_id: str, sale: dict):
 
     # Update the quantity and calculate total amount
     remaining_quantity = available_quantity - sale_quantity
-    total_amount = sale_quantity * float(product_to_sell['unit_price'])
+    total_amount = round(sale_quantity * float(product_to_sell['unit_price']), 2)
 
     product_to_sell['quantity'] = remaining_quantity
 
     # Write the updated inventory back to CSV
-    import csv
-    with open("inventory.csv", mode='w', newline='', encoding='utf-8') as csvfile:
-        fieldnames = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-
-        writer.writeheader()
-        for item in inventory:
-            writer.writerow(item)
+    write_csv_file(inventory)
 
     return {
         "product_id": product_id,
@@ -450,11 +437,11 @@ def sell_product(product_id: str, sale: dict):
 @app.post("/products/{product_id}/restock")
 def restock_product(product_id: str, restock: dict):
     if 'quantity' not in restock:
-        raise HTTPException(status_code=400, detail="Quantity is required for restocking a product")
+        raise HTTPException(status_code=422, detail="Quantity is required for restocking a product")
 
     restock_quantity = restock['quantity']
-    if not isinstance(restock_quantity, int) or restock_quantity <= 0:
-        raise HTTPException(status_code=400, detail="Quantity must be a positive integer")
+    if isinstance(restock_quantity, bool) or not isinstance(restock_quantity, int) or restock_quantity <= 0:
+        raise HTTPException(status_code=422, detail="Quantity must be a positive integer")
 
     inventory = read_csv_file("inventory.csv")
     product_to_restock = None
@@ -472,14 +459,7 @@ def restock_product(product_id: str, restock: dict):
     product_to_restock['quantity'] = new_quantity
 
     # Write the updated inventory back to CSV
-    import csv
-    with open("inventory.csv", mode='w', newline='', encoding='utf-8') as csvfile:
-        fieldnames = ["product_id", "product_name", "category", "unit_price", "quantity", "reorder_level"]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-
-        writer.writeheader()
-        for item in inventory:
-            writer.writerow(item)
+    write_csv_file(inventory)
 
     return {
         "product_id": product_id,

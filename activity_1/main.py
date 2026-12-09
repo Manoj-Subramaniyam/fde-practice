@@ -1,4 +1,4 @@
-from fastapi import FastAPI,HTTPException
+from fastapi import FastAPI,HTTPException,Response
 app = FastAPI()
 
 def read_csv_file(file_path):
@@ -29,7 +29,7 @@ def validate_studentName(student_name):
     return False
 
 #validat email id format and unique email id in the csv file
-def validate_emailId_and_unique(email_id, file_path):
+def validate_emailId_and_unique(email_id, file_path, current_id=None):
     """
     Validates the email ID format and checks for uniqueness in the CSV file.
     
@@ -42,15 +42,16 @@ def validate_emailId_and_unique(email_id, file_path):
     
     # Validate email format using regex
     email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-    if not re.match(email_pattern, email_id):
-        return False, "Invalid email format."
+    if not isinstance(email_id, str) or not re.match(email_pattern, email_id):
+        raise HTTPException(status_code=422, detail="Invalid email format.")
     
     # Check for uniqueness in the CSV file
     with open(file_path, mode='r', newline='', encoding='utf-8') as csvfile:
         reader = csv.DictReader(csvfile)
         for row in reader:
-            if row["email"] == email_id:
-                return False, "Email ID already exists."
+            # case-insensitive; skip the record being edited (PUT/PATCH)
+            if row["email"].lower() == email_id.lower() and row["enrollment_id"] != current_id:
+                raise HTTPException(status_code=409, detail="Email ID already exists.")
     
     return True, "Email ID is valid and unique."
 
@@ -196,24 +197,23 @@ def get_enrollment_by_id(enrollment_id: str):
 def create_enrollment(enrollment: dict):
 
     if not all(key in enrollment for key in ["student_name", "email", "course", "fee_paid"]):
-        raise HTTPException(status_code=400, detail="Missing required fields. Required fields: student_name, email, course, fee_paid.")
+        raise HTTPException(status_code=422, detail="Missing required fields. Required fields: student_name, email, course, fee_paid.")
     # Validate student_name
     if not validate_studentName(enrollment.get("student_name")):
-        raise HTTPException(status_code=400, detail="Invalid student name.")
+        raise HTTPException(status_code=422, detail="Invalid student name.")
     
     # Validate email_id and uniqueness
-    is_valid_email, email_message = validate_emailId_and_unique(enrollment.get("email"), "enrollments.csv")
-    if not is_valid_email:
-        raise HTTPException(status_code=409, detail=email_message)
+    # (raises 422 for bad format, 409 for duplicate)
+    validate_emailId_and_unique(enrollment.get("email"), "enrollments.csv")
     
     # Validate course
     if not validate_course(enrollment.get("course")):
-        raise HTTPException(status_code=400, detail="Invalid course name. Must be one of: Python, Playwright, FastAPI.")
+        raise HTTPException(status_code=422, detail="Invalid course name. Must be one of: Python, Playwright, FastAPI.")
 
     # Validate fee_paid
     is_valid_fee, fee_message = validate_fee_paid(enrollment.get("fee_paid"), enrollment.get("course"))
     if not is_valid_fee:
-        raise HTTPException(status_code=400, detail=fee_message)
+        raise HTTPException(status_code=422, detail=fee_message)
     
     # Generate unique enrollment_id incremented from the last enrollment_id in the CSV file. If no records exist, start with "1".
     enrollments = read_csv_file("enrollments.csv")
@@ -277,7 +277,7 @@ def delete_enrollment_by_id(enrollment_id: str):
         writer.writeheader()
         writer.writerows(updated_enrollments)
     
-    return {"message": "Enrollment deleted successfully."}
+    return Response(status_code=204)
 
 
 
@@ -293,7 +293,7 @@ def delete_enrollment_by_id(enrollment_id: str):
 def update_enrollment(enrollment_id: str, updated_data: dict):
     #Require student_name, email, course, fee_paid, and status in the body.
     if not all(key in updated_data for key in ["student_name", "email", "course", "fee_paid", "status"]):
-        raise HTTPException(status_code=400, detail="Missing required fields. Required fields: student_name, email, course, fee_paid, status.")
+        raise HTTPException(status_code=422, detail="Missing required fields. Required fields: student_name, email, course, fee_paid, status.")
 
     enrollments = read_csv_file("enrollments.csv")
     enrollment_to_update = next((e for e in enrollments if e["enrollment_id"] == enrollment_id), None)
@@ -303,31 +303,29 @@ def update_enrollment(enrollment_id: str, updated_data: dict):
     
     # Validate student_name
     if not validate_studentName(updated_data.get("student_name")):
-        raise HTTPException(status_code=400, detail="Invalid student name.")
+        raise HTTPException(status_code=422, detail="Invalid student name.")
     
     # Validate email_id and uniqueness (excluding the current enrollment)
-    is_valid_email, email_message = validate_emailId_and_unique(updated_data.get("email"), "enrollments.csv")
-    if not is_valid_email and updated_data.get("email") != enrollment_to_update["email"]:
-        raise HTTPException(status_code=400, detail=email_message)
+    validate_emailId_and_unique(updated_data.get("email"), "enrollments.csv", enrollment_id)
     
     # Validate course
     if not validate_course(updated_data.get("course")):
-        raise HTTPException(status_code=400, detail="Invalid course name. Must be one of: Python, Playwright, FastAPI.")
+        raise HTTPException(status_code=422, detail="Invalid course name. Must be one of: Python, Playwright, FastAPI.")
 
     # Validate fee_paid
     is_valid_fee, fee_message = validate_fee_paid(updated_data.get("fee_paid"), updated_data.get("course"))
     if not is_valid_fee:
-        raise HTTPException(status_code=400, detail=fee_message)
+        raise HTTPException(status_code=422, detail=fee_message)
 
     # Validate status
     is_valid_status, status_message = validate_status(updated_data.get("status"), updated_data.get("fee_paid"), updated_data.get("course"))
     if not is_valid_status:
-        raise HTTPException(status_code=400, detail=status_message)
+        raise HTTPException(status_code=422, detail=status_message)
 
     # Validate status change
     is_valid_status_change, status_change_message = validate_status_change(enrollment_to_update.get("status"), updated_data.get("status"))
     if not is_valid_status_change:
-        raise HTTPException(status_code=400, detail=status_change_message)
+        raise HTTPException(status_code=409, detail=status_change_message)
     
     
     # Update the enrollment record
@@ -367,43 +365,41 @@ def patch_enrollment(enrollment_id: str, updated_data: dict):
     # Validate and update fields if provided
     if "student_name" in updated_data:
         if not validate_studentName(updated_data.get("student_name")):
-            raise HTTPException(status_code=400, detail="Invalid student name.")
+            raise HTTPException(status_code=422, detail="Invalid student name.")
         enrollment_to_update["student_name"] = updated_data.get("student_name")
     
     if "email" in updated_data:
-        is_valid_email, email_message = validate_emailId_and_unique(updated_data.get("email"), "enrollments.csv")
-        if not is_valid_email and updated_data.get("email") != enrollment_to_update["email"]:
-            raise HTTPException(status_code=400, detail=email_message)
+        validate_emailId_and_unique(updated_data.get("email"), "enrollments.csv", enrollment_id)
         enrollment_to_update["email"] = updated_data.get("email")
     #A patch that changes course must validate the existing or newly supplied fee_paid against the NEW course fee.
     
     if "course" in updated_data:
         if not validate_course(updated_data.get("course")):
-            raise HTTPException(status_code=400, detail="Invalid course name. Must be one of: Python, Playwright, FastAPI.")
-        get_fee_paid = updated_data.get("fee_paid", enrollment_to_update.get("fee_paid"))
+            raise HTTPException(status_code=422, detail="Invalid course name. Must be one of: Python, Playwright, FastAPI.")
+        get_fee_paid = updated_data.get("fee_paid", int(enrollment_to_update.get("fee_paid")))
         is_valid_fee, fee_message = validate_fee_paid(get_fee_paid, updated_data.get("course"))
         if not is_valid_fee:
-            raise HTTPException(status_code=400, detail=fee_message)
+            raise HTTPException(status_code=422, detail=fee_message)
         status = updated_data.get("status", enrollment_to_update.get("status"))
         is_valid_status, status_message = validate_status(status, get_fee_paid, updated_data.get("course"))
         if not is_valid_status:
-            raise HTTPException(status_code=400, detail=status_message)
+            raise HTTPException(status_code=422, detail=status_message)
         enrollment_to_update["course"] = updated_data.get("course")
     
     if "fee_paid" in updated_data:
         is_valid_fee, fee_message = validate_fee_paid(updated_data.get("fee_paid"), enrollment_to_update.get("course"))
         if not is_valid_fee:
-            raise HTTPException(status_code=400, detail=fee_message)
+            raise HTTPException(status_code=422, detail=fee_message)
         enrollment_to_update["fee_paid"] = updated_data.get("fee_paid")
     
     if "status" in updated_data:
         is_valid_status, status_message = validate_status(updated_data.get("status"), enrollment_to_update.get("fee_paid"), enrollment_to_update.get("course"))
         if not is_valid_status:
-            raise HTTPException(status_code=400, detail=status_message)
+            raise HTTPException(status_code=422, detail=status_message)
         
         is_valid_status_change, status_change_message = validate_status_change(enrollment_to_update.get("status"), updated_data.get("status"))
         if not is_valid_status_change:
-            raise HTTPException(status_code=400, detail=status_change_message)
+            raise HTTPException(status_code=409, detail=status_change_message)
         
         enrollment_to_update["status"] = updated_data.get("status")
     
