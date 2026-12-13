@@ -1,0 +1,12 @@
+[
+  {"invoice_id": "INV-101", "vendor_name": "ABC Corp", "amount": "15000", "status": "APPROVED", "address": {"street": "123 POI Ave", "city": "New York", "state": "NY", "zip": "10001"}},
+  {"invoice_id": "INV-102", "vendor_name": "XYZ Corp", "amount": "142500", "status": "PENDING", "address": {"street": "456 Oak Ave", "city": "Los Angeles", "state": "CA", "zip": "90210"}},
+  {"invoice_id": "INV-103", "vendor_name": "Acme Supplies", "amount": "8200", "status": "APPROVED", "address": {"street": "789 Pine St", "city": "Chicago", "state": "IL", "zip": "60601"}},
+  {"invoice_id": "INV-104", "vendor_name": "Globex Ltd", "amount": "56000", "status": "REJECTED", "address": {"street": "12 Maple Rd", "city": "Houston", "state": "TX", "zip": "77001"}},
+  {"invoice_id": "INV-105", "vendor_name": "Initech", "amount": "23750", "status": "PENDING", "address": {"street": "55 Elm St", "city": "Phoenix", "state": "AZ", "zip": "85001"}},
+  {"invoice_id": "INV-106", "vendor_name": "Umbrella Inc", "amount": "99000", "status": "APPROVED", "address": {"street": "300 Cedar Blvd", "city": "Philadelphia", "state": "PA", "zip": "19101"}},
+  {"invoice_id": "INV-107", "vendor_name": "Stark Industries", "amount": "250000", "status": "PENDING", "address": {"street": "10 Tower Way", "city": "San Diego", "state": "CA", "zip": "92101"}},
+  {"invoice_id": "INV-108", "vendor_name": "Wayne Enterprises", "amount": "47500", "status": "APPROVED", "address": {"street": "1007 Mountain Dr", "city": "Seattle", "state": "WA", "zip": "98101"}},
+  {"invoice_id": "INV-109", "vendor_name": "Hooli", "amount": "3100", "status": "REJECTED", "address": {"street": "88 Valley Ln", "city": "San Jose", "state": "CA", "zip": "95101"}},
+  {"invoice_id": "INV-110", "vendor_name": "Pied Piper", "amount": "12900", "status": "PENDING", "address": {"street": "5230 Newell Rd", "city": "Austin", "state": "TX", "zip": "73301"}}
+]
