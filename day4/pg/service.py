@@ -53,9 +53,15 @@ def update_invoice(invoice_id, invoice):
     invoice_id = normalize_invoice_id(invoice_id)
     if not any(i.get("invoice_id") == invoice_id for i in read_invoices()):
         raise ValueError("Invoice not found")
+    if "vendor" in invoice:
+        if not isinstance(invoice["vendor"], str) or not invoice["vendor"].strip():
+            raise ValueError("Vendor must not be empty")
+        invoice["vendor"] = invoice["vendor"].strip()
     if "status" in invoice:
         validate_status(invoice["status"])
     if "amount" in invoice:
+        if not isinstance(invoice["amount"], (int, float)) or invoice["amount"] <= 0:
+            raise ValueError("Amount must be greater than 0")
         invoice["approval"] = determine_approval(invoice["amount"])
     if not update_invoice_by_id(invoice_id, invoice):
         raise ValueError("Failed to update invoice")

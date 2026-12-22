@@ -42,6 +42,10 @@ def delete_invoice(invoice_id):
     return {"message": "Invoice deleted successfully"}
 
 def update_invoice(invoice_id, invoice):
+    try:
+        Invoice(**invoice)
+    except Exception as e:
+        raise ValueError(f"Invalid invoice data: {e}")
     invoices = read_invoices()
     invoice_to_update = None
     for inv in invoices:
