@@ -1,0 +1,108 @@
+<!--1) create HTML page with the following specifications:
+
+- Page should have 2 sections
+- one with form to create - including radio button / checkbox + dropdown + button
+- two with table listing all the hard coded invoices
+
+2) Add basic CSS 
+- just have meta data, title on header section
+- simple style with header, h1, table etc
+
+
+Note: Use section, head, tbody, thead, div tags 
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Page</title>
+   
+</head>
+<body>
+    <header>
+        <h1>Invoice Management</h1>
+    </header>
+    <section>
+        <form>
+            <div>
+                <label for="invoiceNumber">Invoice Number:</label>
+                <input type="text" id="invoiceNumber" name="invoiceNumber" required>
+            </div>
+            <div>
+                <label for="invoiceDate">Invoice Date:</label>
+                <input type="date" id="invoiceDate" name="invoiceDate" required>
+            </div>
+            <div>
+                <label for="customerName">Customer Name:</label>
+                <input type="text" id="customerName" name="customerName" required>
+            </div>
+            <div>
+                <label>Payment Method:</label>
+                <input type="radio" id="creditCard" name="paymentMethod" value="Credit Card" required>
+                <label for="creditCard">Credit Card</label>
+                <input type="radio" id="paypal" name="paymentMethod" value="PayPal" required>
+                <label for="paypal">PayPal</label>
+            </div>
+            <div>
+                <label for="status">Status:</label>
+                <select id="status" name="status" required>
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Overdue">Overdue</option>
+                </select>
+            </div>
+            <div>
+                <button type="submit">Create Invoice</button>
+                <!-- After Successful Submission, show a message here -->
+                <div id="successMessage">
+                    Invoice created successfully!
+                </div>
+            </div>
+        </form>
+    </section>
+    <section>
+        <table>
+            <thead>
+                <tr>
+                    <th>Invoice Number</th>
+                    <th>Invoice Date</th>
+                    <th>Customer Name</th>
+                    <th>Payment Method</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>INV001</td>
+                    <td>2024-06-01</td>
+                    <td>John Doe</td>
+                    <td>Credit Card</td>
+                    <td>Paid</td>
+                </tr>
+                <tr>
+                    <td>INV002</td>
+                    <td>2024-06-02</td>
+                    <td>Jane Smith</td>
+                    <td>PayPal</td>
+                    <td>Pending</td>
+                </tr>
+                <tr>
+                    <td>INV003</td>
+                    <td>2024-06-03</td>
+                    <td>Bob Johnson</td>
+                    <td>Credit Card</td>
+                    <td>Overdue</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td>2024-06-04</td>
+                    <td>Alice Williams</td>
+                    <td>PayPal</td>
+                    <td>Paid</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+</body>
+</html>

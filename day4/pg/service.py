@@ -16,10 +16,12 @@ def determine_approval(amount):
     return "STANDARD"
 
 def validate_status(status):
-    if status not in ["PENDING", "PAID"]:
+    if status.upper() not in ["PENDING", "PAID"]:
         raise ValueError("Invalid status")
 
 
+def fetch_invoices():
+    return read_invoices()
 
 def validate_invoice_id(invoice_id):
     

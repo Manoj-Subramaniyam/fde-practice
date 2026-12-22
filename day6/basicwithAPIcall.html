@@ -1,0 +1,213 @@
+<!--Implement Get on page load / refresh -- EventListener -- DomContentLoaded-->
+<!--When submit the invice, you need to call the POST API that should call your POST call-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Page</title>
+   <style>
+       * { box-sizing: border-box; }
+
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #fbfaf7, #eef3f9);
+    margin: 0;
+    color: #1b2a41;
+}
+
+header {
+    background: linear-gradient(135deg, #e3eefa, #cfe0f3);
+    color: #1b2a41;
+    padding: 1rem;
+    text-align: center;
+    border-bottom: 3px solid #e8c766;
+    letter-spacing: 1px;
+}
+
+section {
+    margin: 2rem;
+    padding: 2rem;
+    background: linear-gradient(135deg, #ffffff, #f1ede4);
+    border: 1px solid #e2dccd;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(11, 19, 43, 0.12);
+}
+
+/* 2-column form */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem 3rem;
+}
+.form-col > div { margin-bottom: 1rem; }
+
+label { display: inline-block; min-width: 140px; font-weight: bold; }
+
+input[type="text"], input[type="date"], select {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #b8b09c;
+    border-radius: 4px;
+    width: 220px;
+    background: #fffdf8;
+}
+input:focus, select:focus {
+    outline: none;
+    border-color: #c9a227;
+    box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.25);
+}
+input[type="radio"] { accent-color: #c9a227; }
+input[type="radio"] { margin: 0 0.25rem 0 0.5rem; }
+.radio-label { min-width: 0; font-weight: normal; }
+
+/* button bottom-right of the form */
+.form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 1rem;
+}
+button {
+    background: linear-gradient(135deg, #f6dc8c, #e8c766);
+    color: #1b2a41;
+    font-weight: bold;
+    border: none;
+    padding: 0.6rem 1.4rem;
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(232, 199, 102, 0.45);
+}
+#successMessage {
+    display: none;
+    color: #14532d;
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    border-radius: 4px;
+    padding: 0.4rem 0.8rem;
+    font-weight: bold;
+}
+
+/* table */
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #e2dccd; padding: 0.75rem; text-align: left; }
+thead th { background: linear-gradient(135deg, #e3eefa, #cfe0f3); color: #1b2a41; }
+tbody tr:nth-child(odd)  { background-color: #ffffff; }
+tbody tr:nth-child(even) { background-color: #f1f6fc; }   </style>
+</head>
+<body>
+    <header>
+        <h1>Invoice Management</h1>
+    </header>
+    <section>
+        
+        <form class="form-grid">
+    <!-- left column -->
+    <div class="form-col">
+        <div>
+            <label for="invoiceNumber">Invoice Number:</label>
+            <input type="text" id="invoiceNumber" name="invoiceNumber" required>
+        </div>
+      
+    </div>
+
+    <!-- right column -->
+    <div class="form-col">
+        <div>
+            <label for="customerName">Customer Name:</label>
+            <input type="text" id="customerName" name="customerName" required>
+        </div>
+        <div>
+            <label>Amount:</label>
+            <input type="number" id="amount" name="amount" required>
+        </div>
+        <div>
+            <label for="status">Status:</label>
+            <select id="status" name="status" required>
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending</option>
+                <option value="Overdue">Overdue</option>
+            </select>
+        </div>
+    </div>
+
+   <!-- call the POST API to create an invoice -->
+    <div class="form-actions">
+        <div id="successMessage">Invoice created successfully!</div>
+        <button type="submit">Create Invoice</button>
+        
+    </div>
+</form>
+    </section>
+    <section>
+        <table>
+            <thead>
+                <tr>
+                    <th>Invoice Number</th>
+                    <th>Customer Name</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+               
+            </tbody>
+        </table>
+    </section>
+    <script>
+
+        function loadInvoices() {
+            fetch("http://localhost:8001/invoices", { cache: "no-store" })
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.querySelector("table tbody");
+                    tbody.innerHTML = "";
+                    // newest record first (the API returns them oldest -> newest)
+                    const invoices = [...data.invoices].reverse();
+                    invoices.forEach(invoice => {
+                        const row = document.createElement("tr");
+                        row.innerHTML = `
+                            <td>${invoice.invoice_id}</td>
+                            <td>${invoice.vendor}</td>
+                            <td>${invoice.amount}</td>
+                            <td>${invoice.status}</td>
+                        `;
+                        tbody.appendChild(row);
+                        
+                    });
+                });
+        }
+
+        document.addEventListener("DOMContentLoaded", loadInvoices);
+        const form = document.querySelector("form");
+        // In the same click - at the end - call the GET (fetch the record - sort the new one)
+        form.addEventListener("submit", function(event) {
+            event.preventDefault();
+            const invoiceNumber = document.getElementById("invoiceNumber").value;
+            const customerName = document.getElementById("customerName").value;
+            const amount =  parseInt(document.getElementById("amount").value);
+            const status = document.getElementById("status").value;
+
+            fetch("http://localhost:8001/createinvoices", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    invoice_id: invoiceNumber,
+                    vendor: customerName,
+                    amount: amount,
+                    status: status
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById("successMessage").style.display = "block";
+                form.reset();
+                loadInvoices();   // at the end of the same submit: GET the records, newest on top
+            });
+        });
+    </script>
+</body>
+</html>
